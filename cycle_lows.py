@@ -67,7 +67,7 @@ def render_cycle_lows(html_name="btc_cycle_lows.html", jpg_name="btc_cycle_lows.
         title=dict(text=title, x=0.5, xanchor="center"),
         template="plotly_dark", hovermode="closest",
         legend=dict(orientation="h", y=-0.12, x=0),
-        height=640, margin=dict(l=60, r=40, t=80, b=60),
+        height=None, autosize=True, margin=dict(l=60, r=40, t=80, b=60),
         xaxis=dict(title="Block height (log scale)", type="log"),
         yaxis=dict(title="Price, USD (log scale)", type="log"),
         annotations=[
@@ -81,7 +81,10 @@ def render_cycle_lows(html_name="btc_cycle_lows.html", jpg_name="btc_cycle_lows.
     )
     out = Path("charts")
     out.mkdir(exist_ok=True)
-    fig.write_html(out / html_name, config=HTML_CONFIG)
+    html = fig.to_html(config=HTML_CONFIG, include_plotlyjs="cdn", full_html=True)
+    html = html.replace("<body>", "<body style=\"margin:0;padding:0;overflow:hidden;background:#0b0d10\">")
+    html = html.replace("<div", "<div style=\"width:100vw;height:100vh\"", 1)
+    (out / html_name).write_text(html)
     fig.write_image(out / jpg_name, width=1200, height=800, scale=2)
     logging.info("Wrote %s and %s  slope=%.3f R2=%.5f", html_name, jpg_name, slope, r2)
     return fig
