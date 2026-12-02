@@ -24,6 +24,7 @@ from cycle_lows_calendar import render_cycle_lows_calendar
 from cycle_lows_9 import render_cycle_lows_9
 from cycle_lows_9_calendar import render_cycle_lows_9_calendar
 from cycle_lows_9_deviation import render_cycle_lows_9_deviation
+from cycle_lows_9_gold import render_cycle_lows_9_gold
 from stability import compute_power_law_stability, render_stability_chart
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -157,6 +158,7 @@ def main() -> None:
     render_cycle_lows_9()
     render_cycle_lows_9_calendar()
     render_cycle_lows_9_deviation()
+    render_cycle_lows_9_gold()
     write_full_index()
 
 
