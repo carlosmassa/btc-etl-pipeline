@@ -63,6 +63,8 @@ REQUIRED = [
     "btc_cycle_lows_9_calendar.jpg",
     "btc_cycle_lows_9_deviation.html",
     "btc_cycle_lows_9_deviation.jpg",
+    "btc_cycle_lows_9_gold.html",
+    "btc_cycle_lows_9_gold.jpg",
     "btc_trend_slopes.html",
     "btc_trend_slopes.jpg",
     "index.html",
