@@ -154,7 +154,7 @@ def add_interval_table(fig, dates_fit, p_fit, ci_lo, ci_hi, pi_lo, pi_hi, last_d
                     align="center", line=dict(color="#111", width=1), height=24),
         cells=dict(values=columns, fill_color=fills, font=dict(family="Arial", color="white", size=11),
                    align="center", line=dict(color="#111", width=1), height=22),
-        domain=dict(x=[0.52, 0.995], y=[0.02, 0.32]),
+        domain=dict(x=[0.52, 0.995], y=[0.02, 0.48]),
         name="Projection table", visible=True,
     ))
     return rows
@@ -173,7 +173,7 @@ def inject_table_controls(html_path, rows):
     snippet = (
         '<style>'
         '.plotly-graph-div { position: relative; }'
-        '#forecast-table { position: absolute; right: 3%; bottom: 14%; z-index: 20; border-collapse: collapse; font: 13px Arial, sans-serif; color: #fff; }'
+        '#forecast-table { position: absolute; right: 3%; bottom: 10%; z-index: 20; border-collapse: collapse; font: 13px Arial, sans-serif; color: #fff; }'
         '#forecast-table th, #forecast-table td { padding: 5px 9px; text-align: center; border: 1px solid #111; }'
         '#forecast-table th { background: #1e293b; font-weight: normal; }'
         '#chart-footer { position: absolute; right: 12px; bottom: 8%; z-index: 30; }'
