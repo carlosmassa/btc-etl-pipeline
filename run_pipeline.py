@@ -18,6 +18,7 @@ from etf_flows import render_etf_flows
 from hash_ribbons import render_hash_ribbons
 from rsi import render_rsi
 from compass import render_compass
+from refraction import render_refraction
 from stability import compute_power_law_stability, render_stability_chart
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -145,6 +146,7 @@ def main() -> None:
     render_hash_ribbons()
     render_rsi()
     render_compass()
+    render_refraction()
     write_full_index()
 
 
