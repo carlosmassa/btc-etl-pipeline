@@ -21,6 +21,8 @@ from compass import render_compass
 from refraction import render_refraction
 from cycle_lows import render_cycle_lows
 from cycle_lows_calendar import render_cycle_lows_calendar
+from cycle_lows_9 import render_cycle_lows_9
+from cycle_lows_9_calendar import render_cycle_lows_9_calendar
 from stability import compute_power_law_stability, render_stability_chart
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -151,6 +153,8 @@ def main() -> None:
     render_refraction()
     render_cycle_lows()
     render_cycle_lows_calendar()
+    render_cycle_lows_9()
+    render_cycle_lows_9_calendar()
     write_full_index()
 
 
