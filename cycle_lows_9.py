@@ -46,7 +46,7 @@ def render_cycle_lows_9(html_name="btc_cycle_lows_9.html", jpg_name="btc_cycle_l
     fig.add_trace(go.Scatter(
         x=df["Height"], y=df["Price"], mode="markers+text", name="Half-epoch low",
         marker=dict(size=9, color="#ef4444", line=dict(width=1, color="#7f1d1d")),
-        text=df["Label"], textposition="top center",
+        text=df["Label"], textposition="bottom right",
         hovertemplate="%{text}<br>Height %{x:,.0f}<br>$%{y:,.0f}<extra></extra>",
     ))
     # Actual BTC price
