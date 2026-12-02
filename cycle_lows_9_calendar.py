@@ -1,0 +1,83 @@
+"""9-point Power Law of Lows — calendar time with 10-year projection."""
+import logging
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from eqm import HTML_CONFIG
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+
+
+def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg_name="btc_cycle_lows_9_calendar.jpg"):
+    lows = [
+        ("Jan 2011", "2011-01-15", 0.5),
+        ("Nov 2012", "2012-11-15", 12.0),
+        ("Jan 2015", "2015-01-14", 175.0),
+        ("Aug 2016", "2016-08-15", 570.0),
+        ("Dec 2018", "2018-12-15", 3150.0),
+        ("May 2020", "2020-05-15", 8800.0),
+        ("Nov 2022", "2022-11-21", 15700.0),
+        ("Sep 2024", "2024-09-15", 54000.0),
+        ("Jun 2026", "2026-06-15", 58000.0),
+    ]
+    df = pd.DataFrame(lows, columns=["Label", "Date", "Price"])
+    df["Date"] = pd.to_datetime(df["Date"])
+    genesis = pd.Timestamp("2009-01-03")
+    df["Days"] = (df["Date"] - genesis).dt.days
+    log_d = np.log10(df["Days"])
+    log_p = np.log10(df["Price"])
+    from scipy.stats import linregress
+    slope, intercept, r, pval, se = linregress(log_d, log_p)
+    r2 = r ** 2
+
+    last_date = pd.Timestamp("2026-12-01")
+    proj_end = last_date + pd.DateOffset(years=10)
+    dates_fit = pd.date_range(df["Date"].min() - pd.DateOffset(months=6), proj_end, freq="D")
+    days_fit = (dates_fit - genesis).days
+    p_fit = 10 ** (intercept + slope * np.log10(np.maximum(days_fit, 1)))
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=dates_fit, y=p_fit, mode="lines", name="OLS fit + 10y projection",
+        line=dict(color="#3b82f6", width=2.0),
+        hovertemplate="Fit<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=df["Date"], y=df["Price"], mode="markers+text", name="Half-epoch low",
+        marker=dict(size=9, color="#ef4444", line=dict(width=1, color="#7f1d1d")),
+        text=df["Label"], textposition="top center",
+        hovertemplate="%{text}<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+    ))
+    fig.add_vline(x=last_date, line_dash="dot", line_color="#64748b", opacity=0.5)
+    title = (
+        f"Bitcoin Power Law of Lows (9 Half-Epochs, Calendar Time)<br>"
+        f"<sup>OLS slope {slope:.3f} · R² {r2:.4%} · 10-year projection</sup>"
+    )
+    fig.update_layout(
+        title=dict(text=title, x=0.5, xanchor="center"),
+        template="plotly_dark", hovermode="closest",
+        legend=dict(orientation="h", y=-0.12, x=0),
+        height=640, margin=dict(l=60, r=40, t=80, b=60),
+        xaxis=dict(title="Date"),
+        yaxis=dict(title="Price, USD (log scale)", type="log"),
+        annotations=[
+            dict(text="Chart by: @CarlesMassa", xref="paper", yref="paper",
+                 x=1, y=-0.08, showarrow=False, font=dict(size=11, color="#9aa6b2"),
+                 xanchor="right"),
+            dict(text="OLS on log-price vs log-days of nine half-epoch lows, projected 10 years.",
+                 xref="paper", yref="paper", x=0, y=-0.08, showarrow=False,
+                 font=dict(size=10, color="#64748b"), xanchor="left"),
+        ],
+    )
+    out = Path("charts")
+    out.mkdir(exist_ok=True)
+    fig.write_html(out / html_name, config=HTML_CONFIG)
+    fig.write_image(out / jpg_name, width=1200, height=800, scale=2)
+    logging.info("Wrote %s  slope=%.3f R2=%.5f", html_name, slope, r2)
+    return fig
+
+
+if __name__ == "__main__":
+    render_cycle_lows_9_calendar()
