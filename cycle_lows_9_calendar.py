@@ -87,6 +87,14 @@ def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg
         text=df["Label"], textposition="top center",
         hovertemplate="%{text}<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
     ))
+    # Actual BTC price
+    px = pd.read_csv("data/BTC_Prices.csv")
+    px["Date"] = pd.to_datetime(px["Date"])
+    fig.add_trace(go.Scatter(
+        x=px["Date"], y=px["Value"], mode="lines", name="BTC price",
+        line=dict(color="#f5a24a", width=1.2), opacity=0.85,
+        hovertemplate="BTC<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+    ))
     fig.add_vline(x=last_date, line_dash="dot", line_color="#64748b", opacity=0.5)
     title = (
         f"Bitcoin Power Law of Lows (9 Half-Epochs, Calendar Time)<br>"
