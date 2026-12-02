@@ -82,7 +82,7 @@ def render_cycle_lows_calendar(html_name="btc_cycle_lows_calendar.html", jpg_nam
     fig.add_trace(go.Scatter(
         x=df["Date"], y=df["Price"], mode="markers+text", name="Bear market low",
         marker=dict(size=10, color="#ef4444", line=dict(width=1, color="#7f1d1d")),
-        text=df["Label"], textposition="top center",
+        text=df["Label"], textposition="bottom right",
         hovertemplate="%{text}<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
     ))
     # Actual BTC price
