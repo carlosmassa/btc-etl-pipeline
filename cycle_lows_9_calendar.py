@@ -65,7 +65,7 @@ def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg
         x=pi_x, y=pi_y, mode="lines", name="95% Prediction Interval",
         fill="toself", fillcolor="rgba(59,130,246,0.08)",
         line=dict(width=0), visible="legendonly",
-        hoverinfo="skip",
+        hovertemplate="PI<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
     ))
     # CI band as closed polygon (off by default)
     ci_x = list(dates_fit) + list(dates_fit[::-1])
@@ -74,7 +74,7 @@ def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg
         x=ci_x, y=ci_y, mode="lines", name="95% Confidence Interval",
         fill="toself", fillcolor="rgba(34,197,94,0.12)",
         line=dict(width=0), visible="legendonly",
-        hoverinfo="skip",
+        hovertemplate="CI<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
     ))
     fig.add_trace(go.Scatter(
         x=dates_fit, y=p_fit, mode="lines", name="OLS fit + 10y projection",
