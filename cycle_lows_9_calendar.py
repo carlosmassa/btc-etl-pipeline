@@ -119,12 +119,14 @@ def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg
     rows = add_interval_table(fig, dates_fit, p_fit, ci_lo, ci_hi, pi_lo, pi_hi, last_date)
     out = Path("charts")
     out.mkdir(exist_ok=True)
+    fig.write_image(out / jpg_name, width=1200, height=800, scale=2)
+    # Remove Plotly table for HTML (HTML uses injected table only)
+    fig.data = [t for t in fig.data if not isinstance(t, go.Table)]
     html = fig.to_html(config=HTML_CONFIG, include_plotlyjs="cdn", full_html=True)
     html = html.replace("<body>", "<body style=\"margin:0;padding:0;overflow:hidden;background:#0b0d10\">")
     html = html.replace("<div", "<div style=\"width:100vw;height:100vh\"", 1)
     (out / html_name).write_text(html)
     inject_table_controls(out / html_name, rows)
-    fig.write_image(out / jpg_name, width=1200, height=800, scale=2)
     logging.info("Wrote %s  slope=%.3f R2=%.5f", html_name, slope, r2)
     return fig
 
@@ -174,8 +176,8 @@ def inject_table_controls(html_path, rows):
     snippet = (
         '<style>'
         '.plotly-graph-div { position: relative; }'
-        '#forecast-table { position: absolute; right: 3%; bottom: 10%; z-index: 20; border-collapse: collapse; font: 13px Arial, sans-serif; color: #fff; }'
-        '#forecast-table th, #forecast-table td { padding: 5px 9px; text-align: center; border: 1px solid #111; }'
+        '#forecast-table { position: absolute; right: 3%; bottom: 10%; z-index: 20; border-collapse: collapse; font: 15px Arial, sans-serif; color: #fff; }'
+        '#forecast-table th, #forecast-table td { padding: 7px 12px; text-align: center; border: 1px solid #111; }'
         '#forecast-table th { background: #1e293b; font-weight: normal; }'
         '#chart-footer { position: absolute; right: 12px; bottom: 8%; z-index: 30; }'
         '#forecast-table-toggle { background: #2A2A2A; color: #fff; border: 1px solid #555; padding: 6px 10px; font: 12px Arial, sans-serif; cursor: pointer; }'
