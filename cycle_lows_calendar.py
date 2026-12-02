@@ -135,7 +135,7 @@ def _fmt_k(v):
 
 def add_interval_table(fig, dates_fit, p_fit, ci_lo, ci_hi, pi_lo, pi_hi, last_date):
     """Add a projection table with CI and PI for selected horizons."""
-    horizons = [("Today", 0), ("1 yr", 365), ("5 yr", 365*5), ("10 yr", 365*10), ("20 yr", 365*20)]
+    horizons = [("Today", 0), ("3 mo", 90), ("6 mo", 180), ("1 yr", 365), ("2 yr", 365*2), ("3 yr", 365*3), ("4 yr", 365*4), ("5 yr", 365*5), ("10 yr", 365*10), ("20 yr", 365*20)]
     # Find indices closest to each horizon
     rows = []
     for name, days in horizons:
