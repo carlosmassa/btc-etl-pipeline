@@ -47,6 +47,17 @@ def render_cycle_lows(html_name="btc_cycle_lows.html", jpg_name="btc_cycle_lows.
         text=df["Label"], textposition="top center",
         hovertemplate="%{text}<br>Height %{x:,.0f}<br>$%{y:,.0f}<extra></extra>",
     ))
+    # Actual BTC price
+    px = pd.read_csv("data/BTC_Prices.csv")
+    px["Date"] = pd.to_datetime(px["Date"])
+    genesis = pd.Timestamp("2009-01-03")
+    bpd = 977635 / (pd.Timestamp("2026-11-26") - genesis).days
+    px["Height"] = ((px["Date"] - genesis).dt.days * bpd).astype(int)
+    fig.add_trace(go.Scatter(
+        x=px["Height"], y=px["Value"], mode="lines", name="BTC price",
+        line=dict(color="#f5a24a", width=1.2), opacity=0.85,
+        hovertemplate="BTC<br>Height %{x:,.0f}<br>$%{y:,.0f}<extra></extra>",
+    ))
     title = (
         f"Bitcoin Power Law of Cycle Lows<br>"
         f"<sup>Five bear market lows · Slope {slope:.3f} · R² {r2:.4%} · "
