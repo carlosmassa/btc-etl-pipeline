@@ -43,10 +43,8 @@ def render_cycle_lows_9_deviation(html_name="btc_cycle_lows_9_deviation.html", j
     px = px[px["Date"] >= df["Date"].min()].copy()
     px["Days"] = (px["Date"] - genesis).dt.days
     px["Fit"] = 10 ** (intercept + slope * np.log10(np.maximum(px["Days"], 1)))
-    # Standardized deviation: (price - fit) / fit, then scale to 0-1
+    # Raw deviation: (price - fit) / fit. Positive = above fit, negative = below fit.
     px["Dev"] = (px["Value"] - px["Fit"]) / px["Fit"]
-    dmin, dmax = px["Dev"].min(), px["Dev"].max()
-    px["DevStd"] = (px["Dev"] - dmin) / (dmax - dmin)
 
     # Fit line + intervals for top pane
     last_date = pd.Timestamp("2026-12-01")
@@ -97,10 +95,10 @@ def render_cycle_lows_9_deviation(html_name="btc_cycle_lows_9_deviation.html", j
                              hovertemplate="BTC<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>"), row=1, col=1)
 
     # Bottom pane: standardized deviation
-    fig.add_trace(go.Scatter(x=px["Date"], y=px["DevStd"], mode="lines", name="Std deviation",
+    fig.add_trace(go.Scatter(x=px["Date"], y=px["Dev"], mode="lines", name="Deviation",
                              line=dict(color="#a78bfa", width=1.4),
-                             hovertemplate="Dev<br>%{x|%d %b %Y}<br>%{y:.2f}<extra></extra>"), row=2, col=1)
-    fig.add_hline(y=0.5, line_dash="dot", line_color="#64748b", opacity=0.5, row=2, col=1)
+                             hovertemplate="Dev<br>%{x|%d %b %Y}<br>%{y:.1%}<extra></extra>"), row=2, col=1)
+    fig.add_hline(y=0, line_dash="dot", line_color="#64748b", opacity=0.5, row=2, col=1)
 
     fig.add_vline(x=last_date, line_dash="dot", line_color="#64748b", opacity=0.5, row=1, col=1)
 
@@ -117,7 +115,7 @@ def render_cycle_lows_9_deviation(html_name="btc_cycle_lows_9_deviation.html", j
         ],
     )
     fig.update_yaxes(title="Price, USD (log)", type="log", row=1, col=1)
-    fig.update_yaxes(title="Std deviation (0–1)", row=2, col=1)
+    fig.update_yaxes(title="Deviation (price − fit) / fit", row=2, col=1)
     fig.update_xaxes(title="Date", row=2, col=1)
 
     # Table for JPG
