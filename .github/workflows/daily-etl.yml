@@ -175,6 +175,7 @@ jobs:
           mv charts/btc_rsi.html charts/btc_rsi.jpg temp/
           mv charts/btc_compass.html charts/btc_compass.jpg temp/
           mv charts/btc_refraction.html charts/btc_refraction.jpg temp/
+          mv charts/btc_cycle_lows.html charts/btc_cycle_lows.jpg temp/
           mv charts/index.html temp/
           if git ls-remote --heads origin gh-pages | grep -q gh-pages; then
             git fetch origin gh-pages
@@ -224,6 +225,7 @@ jobs:
                   charts/btc_rsi.html charts/btc_rsi.jpg \
                   charts/btc_compass.html charts/btc_compass.jpg \
                   charts/btc_refraction.html charts/btc_refraction.jpg \
+                  charts/btc_cycle_lows.html charts/btc_cycle_lows.jpg \
                   charts/index.html index.html
           git commit -m "Update BTC charts for $(date +%Y-%m-%d)" || echo "No changes to commit"
           git push https://x-access-token:${GITHUB_TOKEN}@github.com/carlosmassa/btc-etl-pipeline.git gh-pages
