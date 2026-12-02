@@ -38,7 +38,48 @@ def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg
     days_fit = (dates_fit - genesis).days
     p_fit = 10 ** (intercept + slope * np.log10(np.maximum(days_fit, 1)))
 
+    # CI and PI (95%)
+    from scipy.stats import t
+    x = np.log10(df["Days"].to_numpy())
+    y = np.log10(df["Price"].to_numpy())
+    n = len(x)
+    yhat = intercept + slope * x
+    s = np.sqrt(np.sum((y - yhat)**2) / (n - 2))
+    xbar = x.mean()
+    sxx = np.sum((x - xbar)**2)
+    t_crit = t.ppf(0.975, n - 2)
+    x0 = np.log10(np.maximum(days_fit, 1))
+    se_mean = s * np.sqrt(1/n + (x0 - xbar)**2 / sxx)
+    se_pred = s * np.sqrt(1 + 1/n + (x0 - xbar)**2 / sxx)
+    y0 = intercept + slope * x0
+    ci_lo = 10 ** (y0 - t_crit * se_mean)
+    ci_hi = 10 ** (y0 + t_crit * se_mean)
+    pi_lo = 10 ** (y0 - t_crit * se_pred)
+    pi_hi = 10 ** (y0 + t_crit * se_pred)
+
     fig = go.Figure()
+    # PI band (off by default)
+    fig.add_trace(go.Scatter(
+        x=dates_fit, y=pi_hi, mode="lines", line=dict(width=0),
+        showlegend=False, hoverinfo="skip", visible="legendonly",
+    ))
+    fig.add_trace(go.Scatter(
+        x=dates_fit, y=pi_lo, mode="lines", name="95% Prediction Interval",
+        fill="tonexty", fillcolor="rgba(59,130,246,0.08)",
+        line=dict(width=0), visible="legendonly",
+        hovertemplate="PI<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+    ))
+    # CI band (off by default)
+    fig.add_trace(go.Scatter(
+        x=dates_fit, y=ci_hi, mode="lines", line=dict(width=0),
+        showlegend=False, hoverinfo="skip", visible="legendonly",
+    ))
+    fig.add_trace(go.Scatter(
+        x=dates_fit, y=ci_lo, mode="lines", name="95% Confidence Interval",
+        fill="tonexty", fillcolor="rgba(34,197,94,0.12)",
+        line=dict(width=0), visible="legendonly",
+        hovertemplate="CI<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+    ))
     fig.add_trace(go.Scatter(
         x=dates_fit, y=p_fit, mode="lines", name="OLS fit + 10y projection",
         line=dict(color="#3b82f6", width=2.0),
