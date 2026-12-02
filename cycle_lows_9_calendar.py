@@ -58,27 +58,23 @@ def render_cycle_lows_9_calendar(html_name="btc_cycle_lows_9_calendar.html", jpg
     pi_hi = 10 ** (y0 + t_crit * se_pred)
 
     fig = go.Figure()
-    # PI band (off by default)
+    # PI band as closed polygon (off by default)
+    pi_x = list(dates_fit) + list(dates_fit[::-1])
+    pi_y = list(pi_hi) + list(pi_lo[::-1])
     fig.add_trace(go.Scatter(
-        x=dates_fit, y=pi_hi, mode="lines", line=dict(width=0),
-        showlegend=False, hoverinfo="skip", visible="legendonly",
-    ))
-    fig.add_trace(go.Scatter(
-        x=dates_fit, y=pi_lo, mode="lines", name="95% Prediction Interval",
-        fill="tonexty", fillcolor="rgba(59,130,246,0.08)",
+        x=pi_x, y=pi_y, mode="lines", name="95% Prediction Interval",
+        fill="toself", fillcolor="rgba(59,130,246,0.08)",
         line=dict(width=0), visible="legendonly",
-        hovertemplate="PI<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+        hoverinfo="skip",
     ))
-    # CI band (off by default)
+    # CI band as closed polygon (off by default)
+    ci_x = list(dates_fit) + list(dates_fit[::-1])
+    ci_y = list(ci_hi) + list(ci_lo[::-1])
     fig.add_trace(go.Scatter(
-        x=dates_fit, y=ci_hi, mode="lines", line=dict(width=0),
-        showlegend=False, hoverinfo="skip", visible="legendonly",
-    ))
-    fig.add_trace(go.Scatter(
-        x=dates_fit, y=ci_lo, mode="lines", name="95% Confidence Interval",
-        fill="tonexty", fillcolor="rgba(34,197,94,0.12)",
+        x=ci_x, y=ci_y, mode="lines", name="95% Confidence Interval",
+        fill="toself", fillcolor="rgba(34,197,94,0.12)",
         line=dict(width=0), visible="legendonly",
-        hovertemplate="CI<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>",
+        hoverinfo="skip",
     ))
     fig.add_trace(go.Scatter(
         x=dates_fit, y=p_fit, mode="lines", name="OLS fit + 10y projection",
