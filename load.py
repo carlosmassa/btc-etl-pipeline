@@ -55,6 +55,8 @@ REQUIRED = [
     "btc_refraction.jpg",
     "btc_cycle_lows.html",
     "btc_cycle_lows.jpg",
+    "btc_cycle_lows_calendar.html",
+    "btc_cycle_lows_calendar.jpg",
     "btc_trend_slopes.html",
     "btc_trend_slopes.jpg",
     "index.html",
