@@ -182,6 +182,7 @@ jobs:
           mv charts/btc_cycle_lows_9_deviation.html charts/btc_cycle_lows_9_deviation.jpg temp/
           mv charts/btc_cycle_lows_9_gold.html charts/btc_cycle_lows_9_gold.jpg temp/
           mv charts/btc_power_law_support.html charts/btc_power_law_support.jpg temp/
+          mv charts/btc_power_law_support_exact.html charts/btc_power_law_support_exact.png temp/
           mv charts/index.html temp/
           if git ls-remote --heads origin gh-pages | grep -q gh-pages; then
             git fetch origin gh-pages
@@ -238,6 +239,7 @@ jobs:
                   charts/btc_cycle_lows_9_deviation.html charts/btc_cycle_lows_9_deviation.jpg \
                   charts/btc_cycle_lows_9_gold.html charts/btc_cycle_lows_9_gold.jpg \
                   charts/btc_power_law_support.html charts/btc_power_law_support.jpg \
+                  charts/btc_power_law_support_exact.html charts/btc_power_law_support_exact.png \
                   charts/index.html index.html
           git commit -m "Update BTC charts for $(date +%Y-%m-%d)" || echo "No changes to commit"
           git push https://x-access-token:${GITHUB_TOKEN}@github.com/carlosmassa/btc-etl-pipeline.git gh-pages
