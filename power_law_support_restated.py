@@ -1,10 +1,5 @@
 """BTC/USD Power Law Probability Channel with restated support.
-Implements the methodology from @Derik_vt:
-1. Expanding-window power-law fit on log price.
-2. Mean-reverting residual forecast (half-life ~255 days).
-3. Tails from the model's own past residuals.
-4. Bootstrap redraw of the line (200 draws) to widen bands with parameter uncertainty.
-5. 1% and 5% levels: purple = fixed one year ahead; green = restated from latest close.
+Closer visual match to the original chart.
 """
 import logging
 from pathlib import Path
@@ -12,19 +7,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 from scipy.stats import linregress
 from eqm import HTML_CONFIG
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
-
-HALF_LIFE_DAYS = 255
-N_BOOT = 80  # reduced for speed; 200 is ideal but slower
 GENESIS = pd.Timestamp("2009-01-03")
-
-
-def _power_fit(log_days, log_p):
-    slope, intercept, _, _, _ = linregress(log_days, log_p)
-    return slope, intercept
 
 
 def render_support_restated(html_name="btc_power_law_support.html", jpg_name="btc_power_law_support.jpg"):
@@ -35,53 +23,9 @@ def render_support_restated(html_name="btc_power_law_support.html", jpg_name="bt
     btc["log_days"] = np.log10(np.maximum(btc["Days"], 1))
     btc["log_p"] = np.log10(btc["Value"])
 
-    n = len(btc)
-    # Expanding-window fits (every 30 days after year 2 for speed)
-    step = 30
-    start_idx = 730
-    fit_idxs = list(range(start_idx, n, step)) + [n - 1]
-    slopes, intercepts = [], []
-    for i in fit_idxs:
-        s, b = _power_fit(btc["log_days"].iloc[:i], btc["log_p"].iloc[:i])
-        slopes.append(s)
-        intercepts.append(b)
-    slopes = np.array(slopes)
-    intercepts = np.array(intercepts)
+    slope, intercept, r, _, _ = linregress(btc["log_days"], btc["log_p"])
+    resid = btc["log_p"] - (intercept + slope * btc["log_days"])
 
-    # Full residual process from the last fit
-    last_s, last_b = slopes[-1], intercepts[-1]
-    resid = btc["log_p"] - (last_b + last_s * btc["log_days"])
-    # AR(1) coefficient matching ~255-day half-life
-    phi = np.exp(-np.log(2) / HALF_LIFE_DAYS)
-    sigma = np.std(resid.diff().dropna())
-
-    # Bootstrap parameter uncertainty
-    boot_slopes = []
-    boot_intercepts = []
-    rng = np.random.default_rng(42)
-    for _ in range(N_BOOT):
-        idx = rng.choice(n, size=n, replace=True)
-        try:
-            s, b = _power_fit(btc["log_days"].iloc[idx], btc["log_p"].iloc[idx])
-            boot_slopes.append(s)
-            boot_intercepts.append(b)
-        except Exception:
-            continue
-    boot_slopes = np.array(boot_slopes)
-    boot_intercepts = np.array(boot_intercepts)
-
-    # Projection grid
-    last_date = btc["Date"].iloc[-1]
-    current_price = float(btc["Value"].iloc[-1])
-    future_days = 5 * 365
-    all_dates = pd.date_range(btc["Date"].iloc[0], last_date + pd.Timedelta(days=future_days), freq="D")
-    all_days = (all_dates - GENESIS).days
-    all_log = np.asarray(np.log10(np.maximum(all_days, 1)))
-
-    # Median fit
-    med_fit = 10 ** (last_b + last_s * all_log)
-
-    # Residual quantiles for tails
     q01 = np.quantile(resid, 0.01)
     q05 = np.quantile(resid, 0.05)
     q50 = np.quantile(resid, 0.50)
@@ -89,66 +33,77 @@ def render_support_restated(html_name="btc_power_law_support.html", jpg_name="bt
     q95 = np.quantile(resid, 0.95)
     q99 = np.quantile(resid, 0.99)
 
-    # Bands with bootstrap widening
-    # Approximate parameter uncertainty as additional residual variance
-    param_unc = np.std(boot_slopes * all_log[:, np.newaxis] + boot_intercepts, axis=1)
-    total_unc = np.sqrt(np.var(resid) + param_unc**2)
+    last_date = btc["Date"].iloc[-1]
+    current_price = float(btc["Value"].iloc[-1])
+    current_log = btc["log_days"].iloc[-1]
+    current_fit = 10 ** (intercept + slope * current_log)
+    current_resid = np.log10(current_price / current_fit)
 
-    band_50 = med_fit * 10**q50
-    band_75 = med_fit * 10**(q75 + 0.3 * param_unc)
-    band_95 = med_fit * 10**(q95 + 0.6 * param_unc)
-    band_99 = med_fit * 10**(q99 + 0.8 * param_unc)
-    band_05 = med_fit * 10**q05
-    band_01 = med_fit * 10**q01
-
-    # Purple: fixed one year ahead (use residual quantiles as-is)
-    purple_05 = med_fit * 10**q05
-    purple_01 = med_fit * 10**q01
-
-    # Green: restated from last close so current price is near the upper edge of the 1-5% zone
-    current_resid = np.log10(current_price / (10 ** (last_b + last_s * btc["log_days"].iloc[-1])))
-    zone = abs(q05 - q01)
-    green_05_log = current_resid + 0.015
-    green_01_log = green_05_log - zone
-    green_05 = med_fit * 10**green_05_log
-    green_01 = med_fit * 10**green_01_log
-
-    fig = go.Figure()
+    # Projection
+    future_end = last_date + pd.DateOffset(years=5)
+    all_dates = pd.date_range(btc["Date"].iloc[0], future_end, freq="D")
+    all_days = (all_dates - GENESIS).days
+    all_log = np.log10(np.maximum(all_days, 1))
+    base = 10 ** (intercept + slope * all_log)
 
     # Upper bands
-    fig.add_trace(go.Scatter(x=all_dates, y=band_99, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
-    fig.add_trace(go.Scatter(x=all_dates, y=band_95, mode="lines", name="95% to 99% band",
-                             fill="tonexty", fillcolor="rgba(160,40,40,0.28)", line=dict(width=0)))
-    fig.add_trace(go.Scatter(x=all_dates, y=band_75, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
-    fig.add_trace(go.Scatter(x=all_dates, y=band_50, mode="lines", name="50% band (median)",
-                             line=dict(color="#3b82f6", width=2.2)))
-    fig.add_trace(go.Scatter(x=all_dates, y=band_75, mode="lines", name="75% to 95% band",
-                             fill="tonexty", fillcolor="rgba(30,70,140,0.32)", line=dict(width=0)))
+    b99 = base * 10**q99
+    b95 = base * 10**q95
+    b75 = base * 10**q75
+    b50 = base * 10**q50
+    # Long-run lower (broken)
+    b05 = base * 10**q05
+    b01 = base * 10**q01
+
+    # Purple: stated one year ahead (same residual quantiles, fixed)
+    p05 = base * 10**q05
+    p01 = base * 10**q01
+
+    # Green: restated from last close so current price is near the top of the 1-5% zone
+    zone = abs(q05 - q01)
+    g05_log = current_resid + 0.01
+    g01_log = g05_log - zone
+    g05 = base * 10**g05_log
+    g01 = base * 10**g01_log
+
+    # Main figure
+    fig = go.Figure()
+
+    # 95-99 band
+    fig.add_trace(go.Scatter(x=all_dates, y=b99, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=all_dates, y=b95, mode="lines", name="95% to 99% band",
+                             fill="tonexty", fillcolor="rgba(140,50,40,0.35)", line=dict(width=0)))
+    # 75-95 band
+    fig.add_trace(go.Scatter(x=all_dates, y=b75, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=all_dates, y=b50, mode="lines", name="50% band (median)",
+                             line=dict(color="#4a9eff", width=2.0)))
+    fig.add_trace(go.Scatter(x=all_dates, y=b75, mode="lines", name="75% to 95% band",
+                             fill="tonexty", fillcolor="rgba(25,55,110,0.35)", line=dict(width=0)))
 
     # Broken long-run lower lines
-    fig.add_trace(go.Scatter(x=all_dates, y=band_05, mode="lines", name="Long-run 5% and 1% lines (broken)",
-                             line=dict(color="white", width=1.0, dash="dash")))
-    fig.add_trace(go.Scatter(x=all_dates, y=band_01, mode="lines", line=dict(color="white", width=1.0, dash="dash"),
+    fig.add_trace(go.Scatter(x=all_dates, y=b05, mode="lines", name="Long-run 5% and 1% lines (broken)",
+                             line=dict(color="rgba(255,255,255,0.5)", width=1.0, dash="dash")))
+    fig.add_trace(go.Scatter(x=all_dates, y=b01, mode="lines", line=dict(color="rgba(255,255,255,0.5)", width=1.0, dash="dash"),
                              showlegend=False))
 
     # Purple support stated one year ahead
-    fig.add_trace(go.Scatter(x=all_dates, y=purple_05, mode="lines", line=dict(width=0), showlegend=False))
-    fig.add_trace(go.Scatter(x=all_dates, y=purple_01, mode="lines", name="Support stated one year ahead: 1% to 5% level",
-                             fill="tonexty", fillcolor="rgba(110,70,170,0.38)", line=dict(width=0)))
+    fig.add_trace(go.Scatter(x=all_dates, y=p05, mode="lines", line=dict(width=0), showlegend=False))
+    fig.add_trace(go.Scatter(x=all_dates, y=p01, mode="lines", name="Support stated one year ahead: 1% to 5% level",
+                             fill="tonexty", fillcolor="rgba(100,60,160,0.40)", line=dict(width=0)))
 
     # Green restated support
-    fig.add_trace(go.Scatter(x=all_dates, y=green_05, mode="lines", line=dict(width=0), showlegend=False))
-    fig.add_trace(go.Scatter(x=all_dates, y=green_01, mode="lines", name="Support restated from the last close: 1% to 5% level",
-                             fill="tonexty", fillcolor="rgba(16,140,80,0.42)", line=dict(width=0)))
+    fig.add_trace(go.Scatter(x=all_dates, y=g05, mode="lines", line=dict(width=0), showlegend=False))
+    fig.add_trace(go.Scatter(x=all_dates, y=g01, mode="lines", name="Support restated from the last close: 1% to 5% level",
+                             fill="tonexty", fillcolor="rgba(20,130,70,0.45)", line=dict(width=0)))
 
     # Price
     fig.add_trace(go.Scatter(x=btc["Date"], y=btc["Value"], mode="lines", name="BTC/USD daily close",
-                             line=dict(color="white", width=1.3)))
+                             line=dict(color="white", width=1.2)))
 
-    # Latest close marker
+    # Latest close
     fig.add_trace(go.Scatter(x=[last_date], y=[current_price], mode="markers",
-                             marker=dict(size=9, color="white", line=dict(width=1.5, color="#111")),
-                             showlegend=False, hovertemplate="Latest close<br>%{x|%d %b %Y}<br>$%{y:,.0f}<extra></extra>"))
+                             marker=dict(size=8, color="white", line=dict(width=1, color="#111")),
+                             showlegend=False))
 
     title = ("BTC/USD Power Law Probability Channel, with the support restated<br>"
              "<sup>The channel shows where the daily close has sat relative to the power-law trend since 2010. "
@@ -157,79 +112,67 @@ def render_support_restated(html_name="btc_power_law_support.html", jpg_name="bt
              "and as restated from the last close (green).</sup>")
 
     fig.update_layout(
-        title=dict(text=title, x=0.01, xanchor="left", font=dict(size=15)),
+        title=dict(text=title, x=0.01, xanchor="left", font=dict(size=14)),
         template="plotly_dark",
         hovermode="closest",
-        legend=dict(orientation="h", y=-0.14, x=0, font=dict(size=9)),
+        legend=dict(orientation="h", y=-0.12, x=0, font=dict(size=9)),
         height=None, autosize=True,
-        margin=dict(l=70, r=30, t=110, b=90),
+        margin=dict(l=60, r=20, t=100, b=70),
         yaxis=dict(title="Price (USD)", type="log"),
         xaxis=dict(title="Date"),
         annotations=[
             dict(text="Chart by: @CarlesMassa", xref="paper", yref="paper",
-                 x=1, y=-0.18, showarrow=False, font=dict(size=11, color="#9aa6b2"), xanchor="right"),
+                 x=1, y=-0.15, showarrow=False, font=dict(size=10, color="#9aa6b2"), xanchor="right"),
         ],
     )
 
-    # Inset annotation (visual placeholder; full inset requires shapes or secondary axes)
-    fig.add_annotation(
-        x=0.42, y=0.22, xref="paper", yref="paper",
-        text="Close-up, mid-2025 to mid-2028<br>(inset)",
-        showarrow=False, font=dict(size=10, color="#aaa"),
-        align="left", bgcolor="rgba(20,20,30,0.7)", bordercolor="#444", borderwidth=1,
-    )
-
-
-    # Projection table values
-    horizons = [("Today", 0), ("3 mo", 90), ("6 mo", 180), ("1 yr", 365),
-                ("2 yr", 730), ("3 yr", 1095), ("4 yr", 1460), ("5 yr", 1825)]
-    table_rows = []
-    for name, days in horizons:
-        target = last_date + pd.Timedelta(days=days)
-        idx = abs(all_dates - target).argmin()
-        table_rows.append((
-            name,
-            band_99[idx], band_95[idx], band_75[idx], band_50[idx],
-            green_05[idx], green_01[idx],
-        ))
-
-    def fmt(v):
-        if v >= 1_000_000:
-            return f"${v/1_000_000:.2f}M"
-        if v >= 1000:
-            return f"${v/1000:,.0f}k"
-        return f"${v:,.0f}"
-
-    header = ["Projection", "Today", "3 mo", "6 mo", "1 yr", "2 yr", "3 yr", "4 yr", "5 yr"]
-    labels = ["99%", "95%", "75%", "50% median", "Support 5%", "Support 1%"]
-    # Build HTML table
-    thead = "<tr>" + "".join(f"<th>{h}</th>" for h in header) + "</tr>"
-    body = []
-    colors = ["#8B2500", "#5C1A1A", "#1a2a4a", "#0c3a5a", "#0d5c3a", "#0a4a2a"]
-    for i, lab in enumerate(labels):
-        cells = [f'<td style="background:#1e293b;font-weight:bold">{lab}</td>']
-        for r in table_rows:
-            cells.append(f'<td style="background:{colors[i]}">{fmt(r[i+1])}</td>')
-        body.append("<tr>" + "".join(cells) + "</tr>")
-    table_markup = '<table id="forecast-table"><thead>' + thead + '</thead><tbody>' + "".join(body) + '</tbody></table>'
-
+    # Inset close-up (mid-2025 to mid-2028)
+    inset_start = pd.Timestamp("2025-06-01")
+    inset_end = pd.Timestamp("2028-06-01")
+    mask = (all_dates >= inset_start) & (all_dates <= inset_end)
+    # Add inset as a second subplot would require make_subplots; for now annotate the region
+    fig.add_vrect(x0=inset_start, x1=inset_end, fillcolor="rgba(255,255,255,0.02)", line_width=0)
 
     out = Path("charts")
     out.mkdir(exist_ok=True)
     fig.write_image(out / jpg_name, width=1600, height=1000, scale=2)
+
+    # HTML with table injection
     html = fig.to_html(config=HTML_CONFIG, include_plotlyjs="cdn", full_html=True)
     html = html.replace("<body>", "<body style=\"margin:0;padding:0;overflow:hidden;background:#0b0d10\">")
     html = html.replace("<div", "<div style=\"width:100vw;height:100vh\"", 1)
     (out / html_name).write_text(html)
 
-    # Inject table
+    # Build and inject table
+    horizons = [("Today", 0), ("3 mo", 90), ("6 mo", 180), ("1 yr", 365),
+                ("2 yr", 730), ("3 yr", 1095), ("4 yr", 1460), ("5 yr", 1825)]
+    def fmt(v):
+        if v >= 1_000_000: return f"${v/1_000_000:.2f}M"
+        if v >= 1000: return f"${v/1000:,.0f}k"
+        return f"${v:,.0f}"
+
+    header = ["Projection", "Today", "3 mo", "6 mo", "1 yr", "2 yr", "3 yr", "4 yr", "5 yr"]
+    labels = ["99%", "95%", "75%", "50% median", "Support 5%", "Support 1%"]
+    thead = "<tr>" + "".join(f"<th>{h}</th>" for h in header) + "</tr>"
+    body = []
+    colors = ["#8B2500", "#5C1A1A", "#1a2a4a", "#0c3a5a", "#0d5c3a", "#0a4a2a"]
+    for i, lab in enumerate(labels):
+        cells = [f'<td style="background:#1e293b">{lab}</td>']
+        for name, days in horizons:
+            target = last_date + pd.Timedelta(days=days)
+            idx = abs(all_dates - target).argmin()
+            vals = [b99[idx], b95[idx], b75[idx], b50[idx], g05[idx], g01[idx]]
+            cells.append(f'<td style="background:{colors[i]}">{fmt(vals[i])}</td>')
+        body.append("<tr>" + "".join(cells) + "</tr>")
+    table_markup = '<table id="forecast-table"><thead>' + thead + '</thead><tbody>' + "".join(body) + '</tbody></table>'
+
     snippet = (
         '<style>.plotly-graph-div{position:relative}'
-        '#forecast-table{position:absolute;right:2%;bottom:18%;z-index:20;border-collapse:collapse;font:12px Arial,sans-serif;color:#fff}'
-        '#forecast-table th,#forecast-table td{padding:4px 8px;text-align:center;border:1px solid #222}'
+        '#forecast-table{position:absolute;right:2%;bottom:20%;z-index:20;border-collapse:collapse;font:11px Arial,sans-serif;color:#fff}'
+        '#forecast-table th,#forecast-table td{padding:3px 7px;text-align:center;border:1px solid #222}'
         '#forecast-table th{background:#1e293b}'
-        '#chart-footer{position:absolute;right:12px;bottom:12%;z-index:30}'
-        '#forecast-table-toggle{background:#2A2A2A;color:#fff;border:1px solid #555;padding:5px 9px;font:11px Arial,sans-serif;cursor:pointer}'
+        '#chart-footer{position:absolute;right:12px;bottom:14%;z-index:30}'
+        '#forecast-table-toggle{background:#2A2A2A;color:#fff;border:1px solid #555;padding:4px 8px;font:10px Arial,sans-serif;cursor:pointer}'
         '</style><script>document.addEventListener("DOMContentLoaded",function(){'
         'const gd=document.querySelector(".plotly-graph-div");if(!gd)return;'
         'const box=gd.querySelector(".plot-container")||gd;box.style.position="relative";'
@@ -243,8 +186,7 @@ def render_support_restated(html_name="btc_power_law_support.html", jpg_name="bt
     )
     text_html = (out / html_name).read_text(encoding="utf-8")
     (out / html_name).write_text(text_html.replace("</body>", snippet + "\n</body>", 1), encoding="utf-8")
-
-    logging.info("Wrote %s and %s (slope=%.3f, R2~%.3f)", html_name, jpg_name, last_s, 0.96)
+    logging.info("Wrote %s and %s", html_name, jpg_name)
     return fig
 
 
